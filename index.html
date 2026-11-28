@@ -17,7 +17,7 @@
     <div class="max-w-md mx-auto flex justify-between items-center">
       <div>
         <h1 class="text-xl font-bold" id="restName">নোয়াখালী ফুড প্যালেস</h1>
-        <p class="text-xs text-orange-100">সরাসরি অর্ডার করুন — কোনো বাড়তি কমিশন ছাড়াই!</p>
+        <p class="text-xs text-orange-100">টেবিলে বসেই সরাসরি অর্ডার করুন — কোনো লাইন ছাড়াই!</p>
       </div>
       <button onclick="openTrackModal()" class="bg-white text-orange-600 text-xs font-bold px-3 py-1.5 rounded-full shadow">
         অর্ডার ট্র্যাক
@@ -30,20 +30,14 @@
     <!-- Order Type Selector -->
     <div class="bg-white p-3 rounded-xl shadow-sm border">
       <label class="block text-xs font-semibold text-gray-500 mb-2">অর্ডারের ধরন নির্বাচন করুন:</label>
-      <div class="grid grid-cols-3 gap-2 text-sm font-semibold">
+      <div class="grid grid-cols-2 gap-2 text-sm font-semibold">
         <button type="button" onclick="setOrderType('Dine-in')" id="btn-Dine-in" class="type-btn bg-orange-600 text-white py-2 rounded-lg">টেবিলে খাবো</button>
-        <button type="button" onclick="setOrderType('Takeaway')" id="btn-Takeaway" class="type-btn bg-gray-100 text-gray-700 py-2 rounded-lg">পার্সেল</button>
-        <button type="button" onclick="setOrderType('Delivery')" id="btn-Delivery" class="type-btn bg-gray-100 text-gray-700 py-2 rounded-lg">হোম ডেলিভারি</button>
+        <button type="button" onclick="setOrderType('Takeaway')" id="btn-Takeaway" class="type-btn bg-gray-100 text-gray-700 py-2 rounded-lg">পার্সেল (Takeaway)</button>
       </div>
 
       <div id="tableInputDiv" class="mt-3">
         <label class="text-xs text-gray-600">টেবিল নম্বর:</label>
-        <input type="text" id="tableNo" placeholder="যেমন: Table-04" class="w-full mt-1 p-2 border rounded-lg text-sm bg-gray-50" />
-      </div>
-
-      <div id="addressInputDiv" class="mt-3 hidden">
-        <label class="text-xs text-gray-600">ডেলিভারি ঠিকানা (মাইজদী/চৌমুহনী):</label>
-        <input type="text" id="deliveryAddress" placeholder="বাসা নং, রোড, এলাকার নাম লিখুন" class="w-full mt-1 p-2 border rounded-lg text-sm" />
+        <input type="text" id="tableNo" placeholder="যেমন: Table-01" class="w-full mt-1 p-2 border rounded-lg text-sm bg-gray-50" />
       </div>
     </div>
 
@@ -61,8 +55,14 @@
         <input type="text" id="custName" placeholder="যেমন: মেহেদী হাসান" class="w-full mt-1 p-2 border rounded-lg text-sm" />
       </div>
       <div>
-        <label class="text-xs text-gray-600">মোবাইল নম্বর (WhatsApp) *</label>
+        <label class="text-xs text-gray-600">মোবাইল নম্বর *</label>
         <input type="tel" id="custPhone" placeholder="017XXXXXXXX" class="w-full mt-1 p-2 border rounded-lg text-sm" />
+        
+        <!-- WhatsApp Opt-in Checkbox -->
+        <label class="flex items-start gap-2 mt-2.5 cursor-pointer select-none">
+          <input type="checkbox" id="hasWhatsApp" checked class="mt-1 w-4 h-4 accent-orange-600 rounded" />
+          <span class="text-xs text-gray-600">এই নম্বরে <strong>WhatsApp</strong> আছে (পরবর্তীতে ডিসকাউন্ট ও স্পেশাল অফার পেতে চাই)</span>
+        </label>
       </div>
       <div>
         <label class="text-xs text-gray-600">বিশেষ নির্দেশনা (ঐচ্ছিক)</label>
@@ -85,17 +85,41 @@
     </div>
   </div>
 
-  <!-- Order Success Modal -->
+  <!-- Order Success & Digital Receipt Modal -->
   <div id="successModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
       <div class="w-14 h-14 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">✓</div>
-      <h3 class="text-xl font-bold text-gray-800">অর্ডার সফল হয়েছে!</h3>
-      <p class="text-sm text-gray-600">আপনার অর্ডার আইডি: <span id="placedOrderId" class="font-bold text-orange-600"></span></p>
-      <p class="text-xs text-gray-500">কিচেনে আপনার অর্ডার চলে গেছে। দ্রুত কনফার্মেশনের জন্য নিচের বাটনে ক্লিক করে WhatsApp-এ মেসেজ পাঠান।</p>
-      <a id="waLink" href="#" target="_blank" class="block w-full bg-green-600 text-white font-bold py-2.5 rounded-xl shadow">
-        WhatsApp-এ রিসিট পাঠান
-      </a>
-      <button onclick="location.reload()" class="text-xs text-gray-500 underline">নতুন অর্ডার করুন</button>
+      <div>
+        <h3 class="text-xl font-bold text-gray-800">অর্ডার কনফার্ম হয়েছে!</h3>
+        <p class="text-xs text-gray-500 mt-1">কিচেনে আপনার অর্ডার পৌঁছে গেছে</p>
+      </div>
+
+      <!-- Digital Receipt Box -->
+      <div class="bg-gray-50 border border-dashed border-gray-300 rounded-xl p-3.5 text-left text-xs space-y-1.5">
+        <div class="flex justify-between font-bold text-sm border-b pb-1.5">
+          <span>অর্ডার আইডি:</span>
+          <span id="placedOrderId" class="text-orange-600"></span>
+        </div>
+        <div class="flex justify-between text-gray-600">
+          <span>ধরন:</span>
+          <span id="receiptType" class="font-semibold"></span>
+        </div>
+        <div class="pt-1 text-gray-700">
+          <span class="font-semibold">আইটেম:</span>
+          <p id="receiptItems" class="mt-0.5 text-gray-600"></p>
+        </div>
+        <div class="flex justify-between font-bold text-sm border-t pt-1.5 text-gray-800">
+          <span>মোট বিল (ক্যাশে পরিশোধযোগ্য):</span>
+          <span>৳ <span id="receiptTotal"></span></span>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-gray-400">অর্ডার আইডিটি সংরক্ষণ করুন, উপরে "অর্ডার ট্র্যাক" বাটনে গিয়ে খাবারের অবস্থা দেখতে পারবেন।</p>
+
+      <!-- Big New Order Button -->
+      <button onclick="location.reload()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-3.5 rounded-xl text-base shadow-md">
+        নতুন অর্ডার দিন
+      </button>
     </div>
   </div>
 
@@ -113,16 +137,14 @@
   </div>
 
   <script>
-    // ================= কনফিগারেশন (এখানে তোমার তথ্য বসাও) =================
+    // ================= কনফিগারেশন =================
     const API_URL = "https://script.google.com/macros/s/AKfycbxKpBnBvWB6H-cPg61d8G6MpMG5YBs_fWlz8am05q2M2CYujRxHw1zEHalQvjn7VaMUnA/exec"; 
-    const RESTAURANT_WHATSAPP = "8801700000000"; // রেস্টুরেন্ট মালিকের হোয়াটসঅ্যাপ নম্বর (88 সহ)
     
-    // জিও-ফেন্সিং সেটিংস (ডেমো টেস্টের জন্য false রাখা হয়েছে, ক্লায়েন্টের দোকানে true করে ল্যাটিটিউড-লংগিটিউড বসাবে)
     const ENABLE_GEOFENCE = false; 
-    const REST_LAT = 22.8724; // রেস্টুরেন্টের Latitude (Google Maps থেকে নেওয়া)
-    const REST_LNG = 91.0973; // রেস্টুরেন্টের Longitude
-    const MAX_DISTANCE_METERS = 100; // ১০০ মিটারের বাইরে থেকে Dine-in অর্ডার ব্লক করবে
-    // =====================================================================
+    const REST_LAT = 22.8724;
+    const REST_LNG = 91.0973;
+    const MAX_DISTANCE_METERS = 100;
+    // ==============================================
 
     const menuItems = [
       { id: 1, name: "স্পেশাল কাচ্চি বিরিয়ানি (হাফ)", price: 220, desc: "বাসমতি চাল, খাসির মাংস, আলু ও বোরহানি" },
@@ -136,7 +158,6 @@
     let cart = {};
     let currentOrderType = 'Dine-in';
 
-    // URL থেকে টেবিল নম্বর অটোমেটিক নেওয়া (যেমন: index.html?table=5)
     window.onload = () => {
       const params = new URLSearchParams(window.location.search);
       const table = params.get('table');
@@ -152,9 +173,7 @@
         btn.className = "type-btn bg-gray-100 text-gray-700 py-2 rounded-lg";
       });
       document.getElementById('btn-' + type).className = "type-btn bg-orange-600 text-white py-2 rounded-lg";
-
       document.getElementById('tableInputDiv').classList.toggle('hidden', type !== 'Dine-in');
-      document.getElementById('addressInputDiv').classList.toggle('hidden', type !== 'Delivery');
     }
 
     function renderMenu() {
@@ -196,7 +215,6 @@
       document.getElementById('checkoutSection').classList.toggle('hidden', totalItems === 0);
     }
 
-    // দূরত্ব মাপার ফাংশন (Haversine Formula)
     function getDistanceFromLatLonInMeters(lat1, lon1, lat2, lon2) {
       const R = 6371e3;
       const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -211,17 +229,17 @@
     async function placeOrder() {
       const name = document.getElementById('custName').value.trim();
       const phone = document.getElementById('custPhone').value.trim();
+      const hasWhatsApp = document.getElementById('hasWhatsApp').checked;
       const note = document.getElementById('specialNote').value.trim();
-      const tableOrAddr = currentOrderType === 'Dine-in' 
+      const tableOrParcel = currentOrderType === 'Dine-in' 
         ? document.getElementById('tableNo').value.trim() 
-        : (currentOrderType === 'Delivery' ? document.getElementById('deliveryAddress').value.trim() : 'Counter Takeaway');
+        : 'Counter Takeaway';
 
       if (!name || !phone) {
         alert("দয়া করে আপনার নাম এবং মোবাইল নম্বর দিন।");
         return;
       }
 
-      // জিও-ফেন্সিং চেক (শুধুমাত্র Dine-in অর্ডারের জন্য)
       if (ENABLE_GEOFENCE && currentOrderType === 'Dine-in') {
         if (!navigator.geolocation) {
           alert("আপনার ব্রাউজারে লোকেশন সাপোর্ট করছে না।");
@@ -233,14 +251,14 @@
             alert(`দুঃখিত! আপনি রেস্টুরেন্ট থেকে ${Math.round(dist)} মিটার দূরে আছেন। টেবিল অর্ডার দিতে রেস্টুরেন্টের ভেতরে থাকতে হবে।`);
             return;
           }
-          submitOrderData(name, phone, tableOrAddr, note);
+          submitOrderData(name, phone, hasWhatsApp, tableOrParcel, note);
         }, () => alert("অর্ডার করতে ফোনের Location (GPS) অন করুন।"));
       } else {
-        submitOrderData(name, phone, tableOrAddr, note);
+        submitOrderData(name, phone, hasWhatsApp, tableOrParcel, note);
       }
     }
 
-    async function submitOrderData(name, phone, tableOrAddr, note) {
+    async function submitOrderData(name, phone, hasWhatsApp, tableOrParcel, note) {
       const btn = document.getElementById('submitBtn');
       btn.innerText = "অর্ডার পাঠানো হচ্ছে...";
       btn.disabled = true;
@@ -255,9 +273,10 @@
 
       const payload = {
         orderType: currentOrderType,
-        tableNo: tableOrAddr || 'N/A',
+        tableNo: tableOrParcel || 'N/A',
         customerName: name,
         phone: phone,
+        hasWhatsApp: hasWhatsApp,
         items: itemStrings.join(', '),
         totalBill: totalBill,
         specialNote: note
@@ -272,8 +291,10 @@
 
         if (result.status === 'success') {
           document.getElementById('placedOrderId').innerText = result.orderId;
-          const waText = encodeURIComponent(`নতুন অর্ডার (${result.orderId})\nনাম: ${name}\nধরন: ${currentOrderType} (${tableOrAddr})\nআইটেম: ${payload.items}\nমোট বিল: ৳${totalBill}`);
-          document.getElementById('waLink').href = `https://wa.me/${RESTAURANT_WHATSAPP}?text=${waText}`;
+          document.getElementById('receiptType').innerText = `${currentOrderType} (${tableOrParcel})`;
+          document.getElementById('receiptItems').innerText = payload.items;
+          document.getElementById('receiptTotal').innerText = totalBill;
+
           document.getElementById('successModal').classList.remove('hidden');
           document.getElementById('successModal').classList.add('flex');
         } else {
@@ -301,11 +322,10 @@
       if (!id) return;
       resDiv.innerText = "খোঁজা হচ্ছে...";
       try {
-        const res = await fetch(API_URL);
+        const res = await fetch(`${API_URL}?action=track&orderId=${encodeURIComponent(id)}`);
         const data = await res.json();
-        const found = data.orders.find(o => o.orderId.toUpperCase() === id);
-        if (found) {
-          resDiv.innerHTML = `অর্ডার স্ট্যাটাস: <span class="text-orange-600">${found.status}</span><br><span class="text-xs text-gray-500">আইটেম: ${found.items}</span>`;
+        if (data.status === 'success' && data.order) {
+          resDiv.innerHTML = `অর্ডার স্ট্যাটাস: <span class="text-orange-600">${data.order.status}</span><br><span class="text-xs text-gray-500">আইটেম: ${data.order.items}</span>`;
         } else {
           resDiv.innerText = "এই আইডিতে কোনো অর্ডার পাওয়া যায়নি।";
         }
