@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>কিচেন শেফ ডিসপ্লে (KDS)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Hind Siliguri', sans-serif; background-color: #090d16; color: #f8fafc; }
+    @keyframes pulseBorder {
+      0%, 100% { border-color: #f97316; }
+      50% { border-color: #ef4444; }
+    }
+    .new-order-card { animation: pulseBorder 1.5s infinite; }
+  </style>
+</head>
+<body class="p-4">
+
+  <!-- Step 1: PIN & Sound Unlock Screen (ব্রাউজারের সাউন্ড আনলক করার জন্য জরুরি) -->
+  <div id="unlockScreen" class="fixed inset-0 bg-slate-950 flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-800 border border-slate-700 p-6 rounded-2xl max-w-sm w-full text-center space-y-4 shadow-2xl">
+      <div class="w-14 h-14 bg-orange-500/20 text-orange-400 rounded-full flex items-center justify-center mx-auto text-3xl">🔔</div>
+      <h2 class="text-xl font-bold text-white">কিচেন ডিসপ্লে (শেফ)</h2>
+      <p class="text-xs text-slate-400">নতুন অর্ডারের অ্যালার্ম সাউন্ড চালু করতে PIN দিয়ে নিচের বাটনে চাপ দিন</p>
+      
+      <input type="password" id="pinInput" placeholder="কিচেন PIN (যেমন: 7890)" class="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-center text-lg tracking-widest text-white focus:outline-none focus:border-orange-500" />
+      <p id="loginError" class="text-xs text-red-400 hidden">ভুল PIN দিয়েছেন! আবার চেষ্টা করুন।</p>
+      
+      <button onclick="unlockKitchen()" id="unlockBtn" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-3.5 rounded-xl shadow-lg text-base">
+        🔊 ডিসপ্লে ও সাউন্ড চালু করুন
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Kitchen Display -->
+  <div id="kitchenMain" class="max-w-5xl mx-auto space-y-5 hidden">
+    <div class="flex flex-wrap justify-between items-center bg-slate-800 p-4 rounded-2xl border border-slate-700 gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-orange-400">👨‍🍳 কিচেন অর্ডার স্ক্রিন</h1>
+        <p class="text-xs text-green-400">● সাউন্ড অ্যালার্ট চালু আছে (নতুন অর্ডার আসলেই অ্যালার্ম বাজবে)</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="playKitchenAlarm()" class="bg-slate-700 hover:bg-slate-600 px-3.5 py-2 rounded-xl font-bold text-xs border border-slate-600">
+          🔊 সাউন্ড টেস্ট
+        </button>
+        <button onclick="fetchKitchenOrders()" class="bg-orange-600 hover:bg-orange-700 px-4 py-2 rounded-xl font-bold text-xs">
+          রিফ্রেশ
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Orders Only (শুধু Pending ও Preparing অর্ডার দেখাবে) -->
+    <div id="kitchenGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <p class="text-slate-400">অর্ডার লোড হচ্ছে...</p>
+    </div>
+  </div>
+
+  <script>
+    // ================= কনফিগারেশন =================
+    const API_URL = "https://script.google.com/macros/s/AKfycbxKpBnBvWB6H-cPg61d8G6MpMG5YBs_fWlz8am05q2M2CYujRxHw1zEHalQvjn7VaMUnA/exec";
+    // ===============================================
+
+    let audioCtx = null;
+    let savedPin = localStorage.getItem('kds_pin') || '';
+    let knownOrderIds = new Set();
+    let isFirstLoad = true;
+
+    window.onload = () => {
+      if (savedPin) {
+        document.getElementById('pinInput').value = savedPin;
+      }
+    };
+
+    // ইউজারের ক্লিকের মাধ্যমে AudioContext আনলক করা
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // স্পষ্ট ডাবল-বিপ কিচেন অ্যালার্ম
+    function playKitchenAlarm() {
+      initAudio();
+      const now = audioCtx.currentTime;
+
+      // প্রথম বিপ
+      const osc1 = audioCtx.createOscillator();
+      const gain1 = audioCtx.createGain();
+      osc1.type = "triangle";
+      osc1.frequency.setValueAtTime(880, now);
+      gain1.gain.setValueAtTime(0.8, now);
+      gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+      osc1.connect(gain1);
+      gain1.connect(audioCtx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.25);
+
+      // দ্বিতীয় বিপ (একটু উঁচু সুরে)
+      const osc2 = audioCtx.createOscillator();
+      const gain2 = audioCtx.createGain();
+      osc2.type = "triangle";
+      osc2.frequency.setValueAtTime(1174.66, now + 0.3);
+      gain2.gain.setValueAtTime(0.8, now + 0.3);
+      gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
+      osc2.connect(gain2);
+      gain2.connect(audioCtx.destination);
+      osc2.start(now + 0.3);
+      osc2.stop(now + 0.65);
+    }
+
+    async function unlockKitchen() {
+      const pin = document.getElementById('pinInput').value.trim();
+      if (!pin) return;
+
+      // বাটনে চাপ দেওয়ার সাথে সাথে সাউন্ড সিস্টেম চালু হয়ে যাবে
+      playKitchenAlarm();
+
+      const btn = document.getElementById('unlockBtn');
+      btn.innerText = "চালু হচ্ছে...";
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          savedPin = pin;
+          localStorage.setItem('kds_pin', pin);
+          document.getElementById('unlockScreen').classList.add('hidden');
+          document.getElementById('kitchenMain').classList.remove('hidden');
+          
+          processOrders(data.orders);
+          setInterval(fetchKitchenOrders, 8000); // প্রতি ৮ সেকেন্ডে চেক করবে
+        } else {
+          document.getElementById('loginError').classList.remove('hidden');
+        }
+      } catch (err) {
+        alert("নেটওয়ার্ক সমস্যা! আবার চেষ্টা করুন।");
+      } finally {
+        btn.innerText = "🔊 ডিসপ্লে ও সাউন্ড চালু করুন";
+        btn.disabled = false;
+      }
+    }
+
+    async function fetchKitchenOrders() {
+      if (!savedPin) return;
+      try {
+        const res = await fetch(`${API_URL}?pin=${encodeURIComponent(savedPin)}`);
+        const data = await res.json();
+        if (data.status === 'success') {
+          processOrders(data.orders);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function processOrders(orders) {
+      let hasNewOrder = false;
+
+      orders.forEach(o => {
+        if (!knownOrderIds.has(o.orderId)) {
+          knownOrderIds.add(o.orderId);
+          if (!isFirstLoad && o.status === 'Pending') {
+            hasNewOrder = true;
+          }
+        }
+      });
+
+      if (hasNewOrder) {
+        playKitchenAlarm(); // নতুন অর্ডার আসলেই অ্যালার্ম বাজবে!
+      }
+      isFirstLoad = false;
+
+      // শেফের স্ক্রিনে শুধু Pending এবং Preparing অর্ডারগুলোই দেখাবে (Ready/Completed হয়ে গেলে সরে যাবে)
+      const activeOrders = orders.filter(o => o.status === 'Pending' || o.status === 'Preparing');
+      renderKitchenCards(activeOrders);
+    }
+
+    function renderKitchenCards(orders) {
+      const grid = document.getElementById('kitchenGrid');
+      if (orders.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-lg">এখন কোনো পেন্ডিং অর্ডার নেই।</div>`;
+        return;
+      }
+
+      grid.innerHTML = orders.map(order => {
+        const isPending = order.status === 'Pending';
+        return `
+          <div class="bg-slate-800 border-2 ${isPending ? 'new-order-card' : 'border-blue-500'} rounded-2xl p-4 flex flex-col justify-between space-y-4 shadow-xl">
+            <div>
+              <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                <span class="text-xl font-bold text-orange-400">${order.orderId}</span>
+                <span class="text-xs font-bold px-3 py-1 rounded-full ${isPending ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'}">
+                  ${isPending ? 'নতুন অর্ডার!' : 'রান্না চলছে...'}
+                </span>
+              </div>
+              <div class="mt-2 text-sm text-slate-300 flex justify-between">
+                <span>ধরন: <strong class="text-white">${order.orderType} (${order.tableNo})</strong></span>
+                <span class="text-xs text-slate-400">${order.timestamp}</span>
+              </div>
+              
+              <!-- বড় ফন্টে খাবারের তালিকা যাতে শেফ দূর থেকেও পড়তে পারে -->
+              <div class="mt-3 bg-slate-900 p-3 rounded-xl border border-slate-700 text-base font-bold text-white leading-relaxed">
+                ${order.items.split(', ').map(item => `<div>• ${item}</div>`).join('')}
+              </div>
+
+              ${order.specialNote ? `<div class="mt-2 bg-amber-500/20 border border-amber-500/40 text-amber-300 p-2 rounded-lg text-sm font-bold">⚠️ নোট: ${order.specialNote}</div>` : ''}
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <button onclick="updateKitchenStatus('${order.orderId}', 'Preparing')" class="bg-blue-600 hover:bg-blue-700 py-3 rounded-xl font-bold text-sm">
+                🔥 রান্না শুরু
+              </button>
+              <button onclick="updateKitchenStatus('${order.orderId}', 'Ready')" class="bg-green-600 hover:bg-green-700 py-3 rounded-xl font-bold text-sm">
+                ✅ খাবার রেডি
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function updateKitchenStatus(orderId, status) {
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'updateStatus', pin: savedPin, orderId, status })
+      });
+      fetchKitchenOrders();
+    }
+  </script>
+</body>
+</html>
