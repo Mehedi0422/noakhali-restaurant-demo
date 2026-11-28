@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>লাইভ কিচেন ও মালিক ড্যাশবোর্ড</title>
+  <title>সিকিউর কিচেন ও মালিক ড্যাশবোর্ড</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
@@ -12,14 +12,29 @@
 </head>
 <body class="p-4 md:p-6">
 
-  <div class="max-w-5xl mx-auto space-y-6">
+  <!-- Login Screen (পাসওয়ার্ড না দিলে ড্যাশবোর্ড লক থাকবে) -->
+  <div id="loginScreen" class="fixed inset-0 bg-slate-950 flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-800 border border-slate-700 p-6 rounded-2xl max-w-sm w-full text-center space-y-4 shadow-2xl">
+      <div class="w-12 h-12 bg-orange-500/20 text-orange-400 rounded-full flex items-center justify-center mx-auto text-xl font-bold">🔒</div>
+      <h2 class="text-xl font-bold text-white">কিচেন ও অ্যাডমিন লগইন</h2>
+      <p class="text-xs text-slate-400">ড্যাশবোর্ডে প্রবেশ করতে গোপন PIN দিন</p>
+      <input type="password" id="pinInput" placeholder="PIN লিখুন (যেমন: 7890)" class="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-center text-lg tracking-widest text-white focus:outline-none focus:border-orange-500" />
+      <p id="loginError" class="text-xs text-red-400 hidden">ভুল PIN দিয়েছেন! আবার চেষ্টা করুন।</p>
+      <button onclick="attemptLogin()" id="loginBtn" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 rounded-xl shadow">
+        প্রবেশ করুন
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Dashboard (লগইন সফল হলে দেখা যাবে) -->
+  <div id="dashboardContent" class="max-w-5xl mx-auto space-y-6 hidden">
     <!-- Top Header & Stats -->
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center bg-slate-800 p-4 rounded-2xl border border-slate-700 gap-4">
       <div>
         <h1 class="text-2xl font-bold text-orange-400">লাইভ কিচেন ড্যাশবোর্ড (KDS)</h1>
         <p class="text-xs text-slate-400">প্রতি ১০ সেকেন্ড পরপর অটোমেটিক নতুন অর্ডার চেক হচ্ছে...</p>
       </div>
-      <div class="flex gap-3">
+      <div class="flex flex-wrap gap-2 items-center">
         <div class="bg-slate-900 px-4 py-2 rounded-xl border border-slate-700 text-center">
           <p class="text-xs text-slate-400">মোট অর্ডার</p>
           <p id="statTotalOrders" class="text-xl font-bold text-white">0</p>
@@ -28,8 +43,11 @@
           <p class="text-xs text-slate-400">মোট বিক্রি</p>
           <p class="text-xl font-bold text-green-400">৳ <span id="statTotalSales">0</span></p>
         </div>
-        <button onclick="fetchOrders()" class="bg-orange-600 hover:bg-orange-700 px-4 py-2 rounded-xl font-bold text-sm">
+        <button onclick="fetchOrders()" class="bg-orange-600 hover:bg-orange-700 px-4 py-2.5 rounded-xl font-bold text-sm">
           রিফ্রেশ
+        </button>
+        <button onclick="logout()" class="bg-slate-700 hover:bg-red-600 px-3 py-2.5 rounded-xl font-bold text-sm">
+          লগআউট
         </button>
       </div>
     </div>
@@ -45,9 +63,62 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbxKpBnBvWB6H-cPg61d8G6MpMG5YBs_fWlz8am05q2M2CYujRxHw1zEHalQvjn7VaMUnA/exec";
     // ===============================================
 
+    let savedPin = localStorage.getItem('kds_pin') || '';
     let previousCount = 0;
+    let pollInterval = null;
 
-    // নতুন অর্ডার আসলে বিপ সাউন্ড বাজানোর ফাংশন
+    // পেজ লোড হলে আগে থেকে লগইন করা থাকলে অটো চেক করবে
+    window.onload = () => {
+      if (savedPin) {
+        verifyAndLoad(savedPin);
+      }
+    };
+
+    function attemptLogin() {
+      const pin = document.getElementById('pinInput').value.trim();
+      if (!pin) return;
+      verifyAndLoad(pin);
+    }
+
+    async function verifyAndLoad(pin) {
+      const btn = document.getElementById('loginBtn');
+      btn.innerText = "যাচাই করা হচ্ছে...";
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          savedPin = pin;
+          localStorage.setItem('kds_pin', pin);
+          document.getElementById('loginScreen').classList.add('hidden');
+          document.getElementById('dashboardContent').classList.remove('hidden');
+          document.getElementById('loginError').classList.add('hidden');
+          
+          previousCount = data.orders.length;
+          renderOrders(data.orders);
+
+          if (!pollInterval) {
+            pollInterval = setInterval(fetchOrders, 10000);
+          }
+        } else {
+          localStorage.removeItem('kds_pin');
+          document.getElementById('loginError').classList.remove('hidden');
+        }
+      } catch (err) {
+        alert("নেটওয়ার্ক সমস্যা! আবার চেষ্টা করুন।");
+      } finally {
+        btn.innerText = "প্রবেশ করুন";
+        btn.disabled = false;
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('kds_pin');
+      location.reload();
+    }
+
     function playBeep() {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = ctx.createOscillator();
@@ -59,12 +130,13 @@
     }
 
     async function fetchOrders() {
+      if (!savedPin) return;
       try {
-        const res = await fetch(API_URL);
+        const res = await fetch(`${API_URL}?pin=${encodeURIComponent(savedPin)}`);
         const data = await res.json();
         if (data.status === 'success') {
           if (previousCount > 0 && data.orders.length > previousCount) {
-            playBeep(); // নতুন অর্ডার আসলেই শব্দ হবে!
+            playBeep();
           }
           previousCount = data.orders.length;
           renderOrders(data.orders);
@@ -130,13 +202,10 @@
     async function updateOrder(orderId, status, paymentStatus) {
       await fetch(API_URL, {
         method: 'POST',
-        body: JSON.stringify({ action: 'updateStatus', orderId, status, paymentStatus })
+        body: JSON.stringify({ action: 'updateStatus', pin: savedPin, orderId, status, paymentStatus })
       });
       fetchOrders();
     }
-
-    fetchOrders();
-    setInterval(fetchOrders, 10000); // প্রতি ১০ সেকেন্ডে অটো রিফ্রেশ
   </script>
 </body>
 </html>
